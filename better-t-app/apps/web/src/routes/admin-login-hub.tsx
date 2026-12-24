@@ -2,11 +2,12 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import SignInForm from "@/components/sign-in-form";
 import { authClient } from "@/lib/auth-client";
+import { client } from "@/utils/orpc";
 
 export const Route = createFileRoute("/admin-login-hub")({
   beforeLoad: async () => {
     const session = await authClient.getSession();
-    if (session.data) {
+    if (session.data && (await client.adminStatus()).isAdmin) {
       throw redirect({ to: "/admin" });
     }
   },

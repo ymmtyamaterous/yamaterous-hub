@@ -3,12 +3,16 @@ import { Menu, X } from "lucide-react";
 import { useState } from "react";
 
 import { authClient } from "@/lib/auth-client";
+import { client } from "@/utils/orpc";
 
 export const Route = createFileRoute("/admin")({
   beforeLoad: async () => {
     const session = await authClient.getSession();
     if (!session.data) {
       throw redirect({ to: "/admin-login-hub" });
+    }
+    if (!(await client.adminStatus()).isAdmin) {
+      throw redirect({ to: "/" });
     }
     return { session: session.data };
   },

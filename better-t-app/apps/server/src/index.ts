@@ -1,6 +1,7 @@
 import { createContext } from "@better-t-app/api/context";
 import { appRouter } from "@better-t-app/api/routers/index";
 import { auth } from "@better-t-app/auth";
+import { isAdministrator } from "@better-t-app/auth/admin";
 import { env } from "@better-t-app/env/server";
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { OpenAPIReferencePlugin } from "@orpc/openapi/plugins";
@@ -61,6 +62,9 @@ app.post("/api/upload/audio", async (c) => {
   if (!session) {
     return c.json({ error: "Unauthorized" }, 401);
   }
+  if (!(await isAdministrator(session.user.id))) {
+    return c.json({ error: "Forbidden" }, 403);
+  }
 
   let formData: FormData;
   try {
@@ -102,6 +106,9 @@ app.post("/api/upload", async (c) => {
   const session = await auth.api.getSession({ headers: c.req.raw.headers });
   if (!session) {
     return c.json({ error: "Unauthorized" }, 401);
+  }
+  if (!(await isAdministrator(session.user.id))) {
+    return c.json({ error: "Forbidden" }, 403);
   }
 
   let formData: FormData;
