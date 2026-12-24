@@ -33,9 +33,12 @@ const { podcastsRouter } = await import("@better-t-app/api/routers/podcasts");
 const { postsRouter } = await import("@better-t-app/api/routers/posts");
 
 const authCtx = { context: { session: { user: { id: "user-1", name: "Test" } } } };
+const otherCtx = { context: { session: { user: { id: "other-user", name: "Other" } } } };
 const publicCtx = { context: {} };
 
 beforeEach(async () => {
+  await testDb.insert(schema.user).values({ id: "user-1", name: "Test", email: "admin@example.test" }).onConflictDoNothing();
+  await testDb.insert(schema.administrator).values({ id: 1, userId: "user-1" }).onConflictDoNothing();
   await testDb.delete(schema.workReleaseNote);
   await testDb.delete(schema.workTag);
   await testDb.delete(schema.work);
@@ -49,6 +52,23 @@ beforeEach(async () => {
   await testDb.delete(schema.post);
   await testDb.delete(schema.category);
   await testDb.delete(schema.news);
+});
+
+describe("administrator authorization", () => {
+  test("管理者以外は下書きの取得と変更ができない", async () => {
+    await expect(call(postsRouter.adminList, undefined, otherCtx)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(call(tagsRouter.create, { name: "denied" }, otherCtx)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(call(tagsRouter.create, { name: "denied" }, publicCtx)).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  });
+
+  test("管理者以外のアクセスは一般訪問として記録される", async () => {
+    await call(analyticsRouter.trackPageView, { path: "/" }, otherCtx);
+    await call(analyticsRouter.trackClick, { eventType: "work_click", targetId: "w1", targetTitle: "作品" }, otherCtx);
+    const stats = await call(analyticsRouter.getStats, undefined, authCtx);
+    expect(stats.adminPageViews).toBe(0);
+    expect(stats.publicPageViews).toBe(1);
+    expect(stats.topWorkClicks[0].publicCount).toBe(1);
+  });
 });
 
 describe("profileRouter", () => {

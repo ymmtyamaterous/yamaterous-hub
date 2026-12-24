@@ -4,7 +4,7 @@ import { env } from "@better-t-app/env/server";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 
-export function createAuth() {
+export function createAuth(options: { allowSignUp?: boolean } = {}) {
   const db = createDb();
 
   return betterAuth({
@@ -16,6 +16,7 @@ export function createAuth() {
     trustedOrigins: [env.CORS_ORIGIN],
     emailAndPassword: {
       enabled: true,
+      disableSignUp: !options.allowSignUp,
     },
     secret: env.BETTER_AUTH_SECRET,
     baseURL: env.BETTER_AUTH_URL,

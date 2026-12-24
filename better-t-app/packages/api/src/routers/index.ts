@@ -1,4 +1,5 @@
 import type { RouterClient } from "@orpc/server";
+import { isAdministrator } from "@better-t-app/auth/admin";
 
 import { protectedProcedure, publicProcedure } from "../index";
 import { analyticsRouter } from "./analytics";
@@ -15,6 +16,9 @@ export const appRouter = {
   healthCheck: publicProcedure.handler(() => {
     return "OK";
   }),
+  adminStatus: publicProcedure.handler(async ({ context }) => ({
+    isAdmin: await isAdministrator(context.session?.user.id),
+  })),
   privateData: protectedProcedure.handler(({ context }) => {
     return {
       message: "This is private",

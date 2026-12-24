@@ -8,8 +8,10 @@ import {
   DropdownMenuTrigger,
 } from "@better-t-app/ui/components/dropdown-menu";
 import { useNavigate } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 
 import { authClient } from "@/lib/auth-client";
+import { client } from "@/utils/orpc";
 
 const scItem: React.CSSProperties = {
   fontFamily: "var(--sc-font-mono)",
@@ -22,6 +24,11 @@ const scItem: React.CSSProperties = {
 export default function UserMenu() {
   const navigate = useNavigate();
   const { data: session, isPending } = authClient.useSession();
+  const adminStatus = useQuery({
+    queryKey: ["admin-status", session?.user.id],
+    queryFn: () => client.adminStatus(),
+    enabled: !!session,
+  });
 
   if (isPending) {
     return (
@@ -110,13 +117,15 @@ export default function UserMenu() {
           >
             {session.user.email}
           </DropdownMenuItem>
-          <DropdownMenuItem
-            style={scItem}
-            className="hover:!text-[var(--sc-sakura)] hover:!bg-[var(--sc-surface)]"
-            onClick={() => navigate({ to: "/admin" })}
-          >
-            管理画面
-          </DropdownMenuItem>
+          {adminStatus.data?.isAdmin && (
+            <DropdownMenuItem
+              style={scItem}
+              className="hover:!text-[var(--sc-sakura)] hover:!bg-[var(--sc-surface)]"
+              onClick={() => navigate({ to: "/admin" })}
+            >
+              管理画面
+            </DropdownMenuItem>
+          )}
           <DropdownMenuSeparator style={{ background: "rgba(200,0,90,0.1)" }} />
           <DropdownMenuItem
             style={{ ...scItem, color: "var(--sc-cyber3)" }}

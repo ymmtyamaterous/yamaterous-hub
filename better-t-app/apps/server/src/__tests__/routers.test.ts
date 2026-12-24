@@ -63,6 +63,8 @@ const publicContext = { context: {} } as never;
 
 // テスト間でテーブルをクリア
 beforeEach(async () => {
+  await testDb.insert(schema.user).values({ id: "user-1", name: "Test", email: "admin@example.test" }).onConflictDoNothing();
+  await testDb.insert(schema.administrator).values({ id: 1, userId: "user-1" }).onConflictDoNothing();
   await testDb.delete(schema.workTag);
   await testDb.delete(schema.work);
   await testDb.delete(schema.tag);
