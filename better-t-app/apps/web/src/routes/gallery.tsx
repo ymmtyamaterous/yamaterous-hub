@@ -73,7 +73,7 @@ export function PublicGalleryItem({
 function GalleryPage() {
 	const [category, setCategory] = useState<GalleryCategory | "all">("all");
 	const [page, setPage] = useState(1);
-	const [lowData, setLowData] = useState(false);
+	const [lowData, setLowData] = useState(true);
 	const query = useQuery({
 		queryKey: ["gallery-public", category, page],
 		queryFn: () => {

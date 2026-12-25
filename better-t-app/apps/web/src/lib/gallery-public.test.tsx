@@ -1,11 +1,12 @@
 import { describe, expect, mock, test } from "bun:test";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { GalleryItem } from "@/lib/gallery";
 
 mock.module("@better-t-app/env/web", () => ({
 	env: { VITE_SERVER_URL: "https://api.example" },
 }));
-const { PublicGalleryItem } = await import("../routes/gallery");
+const { PublicGalleryItem, Route } = await import("../routes/gallery");
 
 const item: GalleryItem = {
 	id: "example",
@@ -19,6 +20,24 @@ const item: GalleryItem = {
 };
 
 describe("公開ギャラリーの初期通信", () => {
+	test("初期表示では低通信モードが有効で、画像を読み込まない", () => {
+		const client = new QueryClient();
+		client.setQueryData(["gallery-public", "all", 1], {
+			items: [item],
+			total: 1,
+		});
+		const GalleryPage = Route.options.component;
+		if (!GalleryPage) throw new Error("Gallery page component is missing");
+		const html = renderToStaticMarkup(
+			<QueryClientProvider client={client}>
+				<GalleryPage />
+			</QueryClientProvider>,
+		);
+		expect(html).toMatch(/<input[^>]*type="checkbox"[^>]*checked/);
+		expect(html).not.toContain("/api/gallery/example/thumbnail");
+		expect(html).not.toContain("/api/gallery/example/file");
+	});
+
 	test("通常モードは画像のサムネイルのみを読み込む", () => {
 		const html = renderToStaticMarkup(
 			<PublicGalleryItem item={item} lowData={false} />,
