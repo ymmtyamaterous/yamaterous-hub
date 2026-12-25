@@ -1,11 +1,13 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { createClient } from "@libsql/client";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { Hono } from "hono";
+import sharp from "sharp";
 import * as schema from "../../../../packages/db/src/schema";
 
 const client = createClient({ url: ":memory:" });
@@ -56,7 +58,11 @@ afterAll(async () => {
 	await rm(directory, { recursive: true, force: true });
 });
 
-async function upload(body: string, category = "text", type = "text/plain") {
+async function upload(
+	body: string | Uint8Array,
+	category = "text",
+	type = "text/plain",
+) {
 	return app.request(`/api/gallery/upload?title=Test&category=${category}`, {
 		method: "POST",
 		headers: { ...admin, "content-type": type },
@@ -194,15 +200,33 @@ describe("gallery", () => {
 	test("種類別と総容量を集計し、削除を反映する", async () => {
 		const text = await upload("hello");
 		const { id } = (await text.json()) as { id: string };
-		expect((await upload("123", "image", "image/png")).status).toBe(201);
+		const image = await sharp({
+			create: { width: 800, height: 600, channels: 3, background: "red" },
+		})
+			.png()
+			.toBuffer();
+		const imageResponse = await upload(image, "image", "image/png");
+		expect(imageResponse.status).toBe(201);
+		const imageId = ((await imageResponse.json()) as { id: string }).id;
+		const [imageRow] = await testDb
+			.select()
+			.from(schema.galleryItem)
+			.where(eq(schema.galleryItem.id, imageId));
+		expect(imageRow?.thumbnailSizeBytes).toBeGreaterThan(0);
+		const imageSize = image.length + (imageRow?.thumbnailSizeBytes ?? 0);
 		const data = (await (
 			await app.request("/api/gallery/manage", { headers: admin })
 		).json()) as {
 			totalBytes: number;
 			totals: Record<string, number>;
 		};
-		expect(data.totalBytes).toBe(8);
-		expect(data.totals).toEqual({ image: 3, video: 0, audio: 0, text: 5 });
+		expect(data.totalBytes).toBe(5 + imageSize);
+		expect(data.totals).toEqual({
+			image: imageSize,
+			video: 0,
+			audio: 0,
+			text: 5,
+		});
 		expect(
 			(
 				await app.request(`/api/gallery/${id}`, {
@@ -214,8 +238,8 @@ describe("gallery", () => {
 		const updated = (await (
 			await app.request("/api/gallery/manage", { headers: admin })
 		).json()) as { totalBytes: number };
-		expect(updated.totalBytes).toBe(3);
-		expect(await readdir(directory)).toHaveLength(1);
+		expect(updated.totalBytes).toBe(imageSize);
+		expect(await readdir(directory)).toHaveLength(2);
 	});
 
 	test("Range リクエストと範囲外を処理する", async () => {
@@ -240,6 +264,114 @@ describe("gallery", () => {
 		).toBe(416);
 	});
 
+	test("サムネイルを生成し、公開状態を検証して削除する", async () => {
+		const image = await sharp({
+			create: { width: 1200, height: 900, channels: 3, background: "blue" },
+		})
+			.png()
+			.toBuffer();
+		const created = await upload(image, "image", "image/png");
+		expect(created.status).toBe(201);
+		const { id } = (await created.json()) as { id: string };
+		expect((await app.request(`/api/gallery/${id}/thumbnail`)).status).toBe(
+			404,
+		);
+		const privateThumb = await app.request(`/api/gallery/${id}/thumbnail`, {
+			headers: admin,
+		});
+		expect(privateThumb.status).toBe(200);
+		expect(privateThumb.headers.get("cache-control")).toContain("no-store");
+		const thumbnail = Buffer.from(await privateThumb.arrayBuffer());
+		expect(thumbnail.length).toBeLessThan(image.length);
+		const metadata = await sharp(thumbnail).metadata();
+		expect(metadata.format).toBe("webp");
+		expect(metadata.width).toBeLessThanOrEqual(480);
+		expect(metadata.height).toBeLessThanOrEqual(480);
+		await app.request(`/api/gallery/${id}/visibility`, {
+			method: "POST",
+			headers: { ...admin, "content-type": "application/json" },
+			body: JSON.stringify({ isPublished: true }),
+		});
+		expect((await app.request(`/api/gallery/${id}/thumbnail`)).status).toBe(
+			200,
+		);
+		await app.request(`/api/gallery/${id}/visibility`, {
+			method: "POST",
+			headers: { ...admin, "content-type": "application/json" },
+			body: JSON.stringify({ isPublished: false }),
+		});
+		expect((await app.request(`/api/gallery/${id}/thumbnail`)).status).toBe(
+			404,
+		);
+		expect(
+			(
+				await app.request(`/api/gallery/${id}`, {
+					method: "DELETE",
+					headers: admin,
+				})
+			).status,
+		).toBe(200);
+		expect(await readdir(directory)).toEqual([]);
+	});
+
+	test("画像として解読できないファイルは登録せず残さない", async () => {
+		const response = await upload("not an image", "image", "image/png");
+		expect(response.status).toBe(400);
+		expect(await testDb.select().from(schema.galleryItem)).toEqual([]);
+		expect(await readdir(directory)).toEqual([]);
+	});
+
+	test("既存画像のサムネイルは初回取得時に生成し、容量を更新する", async () => {
+		const image = await sharp({
+			create: { width: 600, height: 600, channels: 3, background: "green" },
+		})
+			.png()
+			.toBuffer();
+		await writeFile(resolve(directory, "legacy"), image);
+		await testDb.insert(schema.galleryItem).values({
+			id: "legacy",
+			title: "old",
+			category: "image",
+			mimeType: "image/png",
+			sizeBytes: image.length,
+			isPublished: true,
+		});
+		expect((await app.request("/api/gallery/legacy/thumbnail")).status).toBe(
+			200,
+		);
+		const [item] = await testDb
+			.select()
+			.from(schema.galleryItem)
+			.where(eq(schema.galleryItem.id, "legacy"));
+		expect(item?.thumbnailSizeBytes).toBeGreaterThan(0);
+		await unlink(resolve(directory, ".thumb-legacy.webp"));
+		expect((await app.request("/api/gallery/legacy/thumbnail")).status).toBe(
+			200,
+		);
+	});
+
+	test("公開作品を種類別に12件ずつ返し、非公開作品を含めない", async () => {
+		await testDb.insert(schema.galleryItem).values(
+			Array.from({ length: 14 }, (_, i) => ({
+				id: `page-${i}`,
+				title: `page ${i}`,
+				category: "image" as const,
+				mimeType: "image/png",
+				sizeBytes: 1,
+				isPublished: i !== 13,
+			})),
+		);
+		const first = (await (
+			await app.request("/api/gallery/public?category=image&page=1")
+		).json()) as { items: unknown[]; total: number };
+		const second = (await (
+			await app.request("/api/gallery/public?category=image&page=2")
+		).json()) as { items: unknown[]; total: number };
+		expect(first.total).toBe(13);
+		expect(first.items).toHaveLength(12);
+		expect(second.items).toHaveLength(1);
+		expect((await app.request("/api/gallery/public?page=0")).status).toBe(400);
+	});
 	test.skipIf(process.env.GALLERY_LARGE_TEST !== "1")(
 		"1 GiB の動画をHTTP経由で保存できる",
 		async () => {

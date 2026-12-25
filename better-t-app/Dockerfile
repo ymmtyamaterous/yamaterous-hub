@@ -36,8 +36,8 @@ RUN bun run build
 # bun の .bun 仮想ストアを利用した脆弱な find/cp アプローチを回避する
 FROM oven/bun:1 AS native-deps
 WORKDIR /deps
-# libsql のバージョンは package.json catalog と合わせる (libsql: 0.5.22)
-RUN printf '{"type":"module","dependencies":{"libsql":"0.5.22"}}' > package.json && \
+# バージョンは各 package.json の指定と合わせる
+RUN printf '{"type":"module","dependencies":{"libsql":"0.5.22","sharp":"0.34.5"}}' > package.json && \
     bun install --production
 
 # ── Stage 5: Runner ──────────────────────────────────────────────────────────

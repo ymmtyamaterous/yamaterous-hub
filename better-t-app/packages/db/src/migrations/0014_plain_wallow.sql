@@ -1,0 +1,1 @@
+ALTER TABLE `gallery_item` ADD `thumbnail_size_bytes` integer DEFAULT 0 NOT NULL;

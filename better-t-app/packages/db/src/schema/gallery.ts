@@ -17,6 +17,7 @@ export const galleryItem = sqliteTable(
 		}).notNull(),
 		mimeType: text("mime_type").notNull(),
 		sizeBytes: integer("size_bytes").notNull(),
+		thumbnailSizeBytes: integer("thumbnail_size_bytes").notNull().default(0),
 		isPublished: integer("is_published", { mode: "boolean" })
 			.notNull()
 			.default(false),

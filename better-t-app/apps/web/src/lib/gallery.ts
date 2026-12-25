@@ -15,6 +15,7 @@ export type GalleryItem = {
 	category: GalleryCategory;
 	mimeType: string;
 	sizeBytes: number;
+	thumbnailSizeBytes: number;
 	isPublished: boolean;
 	createdAt: string;
 };
@@ -35,6 +36,10 @@ export type GalleryManagement = {
 
 export function galleryFileUrl(id: string) {
 	return `${env.VITE_SERVER_URL}/api/gallery/${encodeURIComponent(id)}/file`;
+}
+
+export function galleryThumbnailUrl(id: string) {
+	return `${env.VITE_SERVER_URL}/api/gallery/${encodeURIComponent(id)}/thumbnail`;
 }
 
 export async function galleryRequest<T>(
