@@ -40,6 +40,7 @@ describe("filterGalleryItems", () => {
 		const result = filterGalleryItems(items, {
 			search: "  CAT ",
 			category: "video",
+			visibility: "all",
 			sort: "newest",
 		});
 		expect(result.map((item) => item.id)).toEqual(["2"]);
@@ -47,6 +48,7 @@ describe("filterGalleryItems", () => {
 			filterGalleryItems(items, {
 				search: "cat",
 				category: "all",
+				visibility: "all",
 				sort: "newest",
 			}).map((item) => item.id),
 		).toEqual(["2", "3"]);
@@ -54,6 +56,28 @@ describe("filterGalleryItems", () => {
 			filterGalleryItems(items, {
 				search: "存在しない",
 				category: "all",
+				visibility: "all",
+				sort: "newest",
+			}),
+		).toEqual([]);
+	});
+
+	test("公開状態と検索・種類を組み合わせて絞り込む", () => {
+		const filter = (visibility: "all" | "published" | "private") =>
+			filterGalleryItems(items, {
+				search: "cat",
+				category: "all",
+				visibility,
+				sort: "newest",
+			}).map((item) => item.id);
+		expect(filter("published")).toEqual(["2"]);
+		expect(filter("private")).toEqual(["3"]);
+		expect(filter("all")).toEqual(["2", "3"]);
+		expect(
+			filterGalleryItems(items, {
+				search: "",
+				category: "video",
+				visibility: "private",
 				sort: "newest",
 			}),
 		).toEqual([]);
@@ -61,9 +85,12 @@ describe("filterGalleryItems", () => {
 
 	test("指定順に並べ替え、元の一覧を変更しない", () => {
 		const sorted = (sort: GallerySort) =>
-			filterGalleryItems(items, { search: "", category: "all", sort }).map(
-				(item) => item.id,
-			);
+			filterGalleryItems(items, {
+				search: "",
+				category: "all",
+				visibility: "all",
+				sort,
+			}).map((item) => item.id);
 		expect(sorted("newest")).toEqual(["2", "1", "3"]);
 		expect(sorted("oldest")).toEqual(["3", "1", "2"]);
 		expect(sorted("size-desc")).toEqual(["2", "1", "3"]);

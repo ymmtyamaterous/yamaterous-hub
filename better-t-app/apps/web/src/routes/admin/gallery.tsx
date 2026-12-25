@@ -18,6 +18,7 @@ import {
 import { type DragEvent, type FormEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 import { GalleryMedia } from "@/components/gallery-media";
+import { GallerySlideshow } from "@/components/gallery-slideshow";
 import {
 	formatBytes,
 	type GalleryCategory,
@@ -29,7 +30,11 @@ import {
 	galleryRequest,
 } from "@/lib/gallery";
 import { galleryFileError, galleryFileTypes } from "@/lib/gallery-file";
-import { filterGalleryItems, type GallerySort } from "@/lib/gallery-list";
+import {
+	filterGalleryItems,
+	type GallerySort,
+	type GalleryVisibility,
+} from "@/lib/gallery-list";
 
 export const Route = createFileRoute("/admin/gallery")({
 	component: AdminGalleryPage,
@@ -302,7 +307,12 @@ function AdminGalleryPage() {
 	const [filterCategory, setFilterCategory] = useState<GalleryCategory | "all">(
 		"all",
 	);
+	const [filterVisibility, setFilterVisibility] =
+		useState<GalleryVisibility>("all");
 	const [sort, setSort] = useState<GallerySort>("newest");
+	const [slideshowOpen, setSlideshowOpen] = useState(false);
+	const [slideshowInterval, setSlideshowInterval] = useState("5");
+	const [slideshowOriginal, setSlideshowOriginal] = useState(true);
 	const refresh = async () => {
 		await Promise.all([
 			queryClient.invalidateQueries({ queryKey: ["gallery-manage"] }),
@@ -390,8 +400,12 @@ function AdminGalleryPage() {
 	const filteredItems = filterGalleryItems(items, {
 		search,
 		category: filterCategory,
+		visibility: filterVisibility,
 		sort,
 	});
+	const slideshowImages = filteredItems.filter(
+		(item) => item.category === "image",
+	);
 	return (
 		<div className="mx-auto max-w-6xl space-y-7">
 			<div className="flex flex-wrap items-end justify-between gap-4">
@@ -422,7 +436,10 @@ function AdminGalleryPage() {
 						key={id}
 						type="button"
 						aria-current={section === id ? "page" : undefined}
-						onClick={() => setSection(id)}
+						onClick={() => {
+							setSection(id);
+							if (id !== "items") setSlideshowOpen(false);
+						}}
 						className={`flex shrink-0 items-center gap-2 rounded-md px-4 py-2.5 font-bold text-sm transition ${section === id ? "bg-[var(--sc-sakura)] text-white" : "text-[var(--sc-muted)] hover:bg-[var(--sc-surface)]"}`}
 					>
 						<Icon size={16} aria-hidden="true" />
@@ -446,7 +463,7 @@ function AdminGalleryPage() {
 					</div>
 					{items.length > 0 && (
 						<div className={`${panelClass} space-y-4`}>
-							<div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_12rem_12rem]">
+							<div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_10rem_10rem_12rem]">
 								<label className="block font-bold text-sm">
 									タイトル検索
 									<input
@@ -477,6 +494,22 @@ function AdminGalleryPage() {
 									</select>
 								</label>
 								<label className="block font-bold text-sm">
+									公開状態
+									<select
+										className={inputClass}
+										value={filterVisibility}
+										onChange={(event) =>
+											setFilterVisibility(
+												event.target.value as GalleryVisibility,
+											)
+										}
+									>
+										<option value="all">すべての公開状態</option>
+										<option value="published">公開中</option>
+										<option value="private">非公開</option>
+									</select>
+								</label>
+								<label className="block font-bold text-sm">
 									並び替え
 									<select
 										className={inputClass}
@@ -501,6 +534,17 @@ function AdminGalleryPage() {
 								>
 									{filteredItems.length} 件表示 / 全 {items.length} 件
 								</p>
+								<button
+									type="button"
+									className={buttonClass}
+									disabled={!slideshowOpen && slideshowImages.length === 0}
+									onClick={() => setSlideshowOpen(!slideshowOpen)}
+								>
+									{slideshowOpen
+										? "スライドショーを閉じる"
+										: "画像スライドショー"}
+									（{slideshowImages.length}件）
+								</button>
 								<fieldset className="flex gap-2">
 									<legend className="sr-only">表示方法</legend>
 									<button
@@ -525,6 +569,23 @@ function AdminGalleryPage() {
 							</div>
 						</div>
 					)}
+					{section === "items" &&
+						slideshowOpen &&
+						(slideshowImages.length ? (
+							<GallerySlideshow
+								key={JSON.stringify(
+									slideshowImages.map((item) => item.id).sort(),
+								)}
+								items={slideshowImages}
+								interval={slideshowInterval}
+								onIntervalChange={setSlideshowInterval}
+								original={slideshowOriginal}
+								onOriginalChange={setSlideshowOriginal}
+								onClose={() => setSlideshowOpen(false)}
+							/>
+						) : (
+							<p role="status">条件に一致する画像はありません。</p>
+						))}
 					{items.length === 0 && (
 						<div className={`${panelClass} py-12 text-center`}>
 							<FolderOpen
@@ -550,6 +611,7 @@ function AdminGalleryPage() {
 								onClick={() => {
 									setSearch("");
 									setFilterCategory("all");
+									setFilterVisibility("all");
 								}}
 							>
 								検索条件をクリア

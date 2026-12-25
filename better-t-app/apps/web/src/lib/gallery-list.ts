@@ -8,11 +8,14 @@ export type GallerySort =
 	| "size-desc"
 	| "size-asc";
 
+export type GalleryVisibility = "all" | "published" | "private";
+
 export function filterGalleryItems(
 	items: readonly GalleryItem[],
 	options: {
 		search: string;
 		category: GalleryCategory | "all";
+		visibility: GalleryVisibility;
 		sort: GallerySort;
 	},
 ): GalleryItem[] {
@@ -20,6 +23,8 @@ export function filterGalleryItems(
 	const result = items.filter(
 		(item) =>
 			(options.category === "all" || item.category === options.category) &&
+			(options.visibility === "all" ||
+				item.isPublished === (options.visibility === "published")) &&
 			item.title.normalize("NFKC").toLocaleLowerCase().includes(search),
 	);
 	return result.sort((a, b) => {
