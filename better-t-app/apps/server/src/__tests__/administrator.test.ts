@@ -3,6 +3,7 @@ import {
 	copyFile,
 	mkdir,
 	mkdtemp,
+	open,
 	readFile,
 	rm,
 	writeFile,
@@ -237,4 +238,85 @@ describe("public authentication and upload endpoints", () => {
 			);
 		}
 	});
+
+	test("音声アップロードのリクエスト上限は500 MiBのファイルとmultipartヘッダーを許容する", async () => {
+		await createUser("ymmtyamaterous@gmail.com");
+		await initializeAdministrator();
+		const cookie = await signIn("ymmtyamaterous@gmail.com");
+		const { default: app } = await import("../index");
+		const body = new FormData();
+		body.append(
+			"file",
+			new File(["test"], "audio.mp3", { type: "audio/mpeg" }),
+		);
+		const headers = {
+			cookie,
+			"content-length": String(500 * 1024 * 1024 + 1024),
+		};
+		expect(
+			(
+				await app.request("/api/upload/audio", {
+					method: "POST",
+					headers,
+					body,
+				})
+			).status,
+		).toBe(200);
+		expect(
+			(await app.request("/api/upload", { method: "POST", headers, body }))
+				.status,
+		).toBe(413);
+		expect(
+			(
+				await app.request("/api/upload/audio", {
+					method: "POST",
+					headers: { cookie, "content-length": String(501 * 1024 * 1024 + 1) },
+					body,
+				})
+			).status,
+		).toBe(413);
+	});
+
+	test.skipIf(process.env.AUDIO_LARGE_TEST !== "1")(
+		"500 MiBの音声を保存し、1バイト超過を拒否する",
+		async () => {
+			await createUser("ymmtyamaterous@gmail.com");
+			await initializeAdministrator();
+			const cookie = await signIn("ymmtyamaterous@gmail.com");
+			const { default: app } = await import("../index");
+			const source = resolve(testDir, "large-audio.mp3");
+			const handle = await open(source, "w");
+			try {
+				const size = 500 * 1024 * 1024;
+				await handle.truncate(size + 1);
+				const file = Bun.file(source);
+				for (const [fileSize, expected] of [
+					[size, 200],
+					[size + 1, 400],
+				] as const) {
+					const body = new FormData();
+					body.append(
+						"file",
+						file.slice(0, fileSize, "audio/mpeg"),
+						"audio.mp3",
+					);
+					const response = await app.request("/api/upload/audio", {
+						method: "POST",
+						headers: { cookie },
+						body,
+					});
+					expect(response.status).toBe(expected);
+					if (expected === 200) {
+						expect(
+							((await response.json()) as { fileSize: number }).fileSize,
+						).toBe(size);
+					}
+				}
+			} finally {
+				await handle.close();
+				await rm(source);
+			}
+		},
+		120_000,
+	);
 });

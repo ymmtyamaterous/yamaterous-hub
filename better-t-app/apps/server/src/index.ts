@@ -69,9 +69,15 @@ app.use(
   }),
 );
 
+const MAX_AUDIO_SIZE = 500 * 1024 * 1024; // 500MB
+const MAX_AUDIO_REQUEST_SIZE = MAX_AUDIO_SIZE + 1024 * 1024;
+
 app.use("/*", async (c, next) => {
   if (c.req.path.startsWith("/api/gallery/")) return next();
-  return bodyLimit({ maxSize: 128 * 1024 * 1024 })(c, next);
+  const maxSize = c.req.path === "/api/upload/audio"
+    ? MAX_AUDIO_REQUEST_SIZE
+    : 128 * 1024 * 1024;
+  return bodyLimit({ maxSize })(c, next);
 });
 
 app.on(["POST", "GET"], "/api/auth/*", (c) => auth.handler(c.req.raw));
@@ -88,8 +94,6 @@ const ALLOWED_AUDIO_MIME_TYPES = new Set([
   "audio/x-m4a",
   "audio/m4a",
 ]);
-const MAX_AUDIO_SIZE = 500 * 1024 * 1024; // 500MB
-
 app.post("/api/upload/audio", async (c) => {
   const session = await auth.api.getSession({ headers: c.req.raw.headers });
   if (!session) {
