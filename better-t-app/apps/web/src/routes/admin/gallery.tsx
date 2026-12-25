@@ -295,7 +295,7 @@ function AdminGalleryPage() {
 	const [text, setText] = useState("");
 	const [file, setFile] = useState<File | null>(null);
 	const [section, setSection] = useState<Section>("items");
-	const [view, setView] = useState<"tile" | "list">("tile");
+	const [view, setView] = useState<"tile" | "list">("list");
 	const [search, setSearch] = useState("");
 	const [filterCategory, setFilterCategory] = useState<GalleryCategory | "all">(
 		"all",
