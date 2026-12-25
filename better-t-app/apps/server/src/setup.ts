@@ -2,6 +2,7 @@ import { createAuth } from "@better-t-app/auth";
 import { db } from "@better-t-app/db";
 import { administrator, user } from "@better-t-app/db/schema/auth";
 import { profile } from "@better-t-app/db/schema/content";
+import { gallerySettings } from "@better-t-app/db/schema/gallery";
 import { env } from "@better-t-app/env/server";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/libsql/migrator";
@@ -54,6 +55,7 @@ export async function runMigrationsAndSeed() {
   console.log("[db] Migrations applied.");
 
   await initializeAdministrator();
+  await db.insert(gallerySettings).values({ id: 1 }).onConflictDoNothing();
 
   // シード: profile が存在しなければ初期レコードを挿入
   const existingProfile = await db.select().from(profile).limit(1);

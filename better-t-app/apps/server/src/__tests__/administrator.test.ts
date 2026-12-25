@@ -21,7 +21,8 @@ const migrationsFolder = resolve(
 	"../../../../packages/db/src/migrations",
 );
 await migrate(testDb, { migrationsFolder });
-const uploadsDir = await mkdtemp(resolve(tmpdir(), "yamaterous-admin-test-"));
+const testDir = await mkdtemp(resolve(tmpdir(), "yamaterous-admin-test-"));
+const uploadsDir = resolve(testDir, "uploads");
 const testEnv = {
 	DATABASE_URL: ":memory:",
 	BETTER_AUTH_SECRET: "test-secret-at-least-thirty-two-characters",
@@ -29,6 +30,7 @@ const testEnv = {
 	CORS_ORIGIN: "http://localhost:3001",
 	NODE_ENV: "test",
 	UPLOADS_DIR: uploadsDir,
+	GALLERY_DIR: resolve(testDir, "gallery"),
 	ADMIN_INITIAL_PASSWORD: undefined as string | undefined,
 };
 
@@ -68,7 +70,7 @@ beforeEach(async () => {
 
 afterAll(async () => {
 	client.close();
-	await rm(uploadsDir, { recursive: true, force: true });
+	await rm(testDir, { recursive: true, force: true });
 });
 
 describe("administrator initialization", () => {

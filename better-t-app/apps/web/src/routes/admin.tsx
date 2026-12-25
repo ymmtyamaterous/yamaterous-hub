@@ -22,6 +22,7 @@ export const Route = createFileRoute("/admin")({
 const navItems = [
   { to: "/admin" as const, label: "ダッシュボード", exact: true },
   { to: "/admin/works" as const, label: "作品管理", exact: false },
+  { to: "/admin/gallery" as const, label: "ギャラリー管理", exact: false },
   { to: "/admin/posts" as const, label: "記事管理", exact: false },
   { to: "/admin/podcasts" as const, label: "Podcast管理", exact: false },
   { to: "/admin/news" as const, label: "ニュース管理", exact: false },

@@ -10,6 +10,7 @@ import UserMenu from "./user-menu";
 const NAV_ITEMS = [
   { to: "/", label: "HOME" },
   { to: "/works", label: "WORKS" },
+  { to: "/gallery", label: "GALLERY" },
   { to: "/blog", label: "BLOG" },
   { to: "/podcast", label: "PODCAST" },
   { to: "/news", label: "NEWS" },
