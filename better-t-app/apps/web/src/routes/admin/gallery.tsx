@@ -63,6 +63,8 @@ function message(error: Error) {
 		return "対応していないファイル形式です。";
 	if (error.message === "Text must be UTF-8")
 		return "テキストはUTF-8形式で保存してください。";
+	if (error.message === "Image thumbnail could not be generated")
+		return "画像を処理できませんでした。画像形式と画素数（最大4000万画素）を確認してください。";
 	if (error.message === "Invalid title or category")
 		return "タイトルと種類を確認してください。";
 	return error.message;
