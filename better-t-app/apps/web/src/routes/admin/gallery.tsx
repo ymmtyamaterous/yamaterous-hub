@@ -6,6 +6,8 @@ import {
 	FileText,
 	FolderOpen,
 	Image,
+	LayoutGrid,
+	List,
 	LockKeyhole,
 	Music,
 	Settings2,
@@ -19,6 +21,7 @@ import { GalleryMedia } from "@/components/gallery-media";
 import {
 	formatBytes,
 	type GalleryCategory,
+	type GalleryItem,
 	type GalleryManagement,
 	type GallerySettings,
 	galleryCategories,
@@ -26,6 +29,7 @@ import {
 	galleryRequest,
 } from "@/lib/gallery";
 import { galleryFileError, galleryFileTypes } from "@/lib/gallery-file";
+import { filterGalleryItems, type GallerySort } from "@/lib/gallery-list";
 
 export const Route = createFileRoute("/admin/gallery")({
 	component: AdminGalleryPage,
@@ -260,6 +264,25 @@ function FileDropzone({
 	);
 }
 
+function ListPreview({ item }: { item: GalleryItem }) {
+	const [open, setOpen] = useState(false);
+	return (
+		<details
+			className="text-sm"
+			onToggle={(event) => setOpen(event.currentTarget.open)}
+		>
+			<summary className="cursor-pointer text-[var(--sc-cyber)]">
+				プレビューを表示
+			</summary>
+			{open && (
+				<div className="mt-4">
+					<GalleryMedia item={item} />
+				</div>
+			)}
+		</details>
+	);
+}
+
 function AdminGalleryPage() {
 	const queryClient = useQueryClient();
 	const query = useQuery({
@@ -272,6 +295,12 @@ function AdminGalleryPage() {
 	const [text, setText] = useState("");
 	const [file, setFile] = useState<File | null>(null);
 	const [section, setSection] = useState<Section>("items");
+	const [view, setView] = useState<"tile" | "list">("tile");
+	const [search, setSearch] = useState("");
+	const [filterCategory, setFilterCategory] = useState<GalleryCategory | "all">(
+		"all",
+	);
+	const [sort, setSort] = useState<GallerySort>("newest");
 	const refresh = async () => {
 		await Promise.all([
 			queryClient.invalidateQueries({ queryKey: ["gallery-manage"] }),
@@ -356,6 +385,11 @@ function AdminGalleryPage() {
 		return <p role="alert">ギャラリー管理情報を取得できませんでした。</p>;
 	const { items, totals, totalBytes, settings } = query.data;
 	const limit = settings[`${category}LimitBytes`];
+	const filteredItems = filterGalleryItems(items, {
+		search,
+		category: filterCategory,
+		sort,
+	});
 	return (
 		<div className="mx-auto max-w-6xl space-y-7">
 			<div className="flex flex-wrap items-end justify-between gap-4">
@@ -408,6 +442,87 @@ function AdminGalleryPage() {
 							{items.filter((item) => item.isPublished).length} 件
 						</p>
 					</div>
+					{items.length > 0 && (
+						<div className={`${panelClass} space-y-4`}>
+							<div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_12rem_12rem]">
+								<label className="block font-bold text-sm">
+									タイトル検索
+									<input
+										type="search"
+										className={inputClass}
+										value={search}
+										onChange={(event) => setSearch(event.target.value)}
+										placeholder="タイトルを入力"
+									/>
+								</label>
+								<label className="block font-bold text-sm">
+									種類
+									<select
+										className={inputClass}
+										value={filterCategory}
+										onChange={(event) =>
+											setFilterCategory(
+												event.target.value as GalleryCategory | "all",
+											)
+										}
+									>
+										<option value="all">すべての種類</option>
+										{galleryCategories.map((kind) => (
+											<option key={kind} value={kind}>
+												{galleryLabels[kind]}
+											</option>
+										))}
+									</select>
+								</label>
+								<label className="block font-bold text-sm">
+									並び替え
+									<select
+										className={inputClass}
+										value={sort}
+										onChange={(event) =>
+											setSort(event.target.value as GallerySort)
+										}
+									>
+										<option value="newest">登録日時が新しい順</option>
+										<option value="oldest">登録日時が古い順</option>
+										<option value="title-asc">タイトル順（昇順）</option>
+										<option value="title-desc">タイトル順（降順）</option>
+										<option value="size-desc">容量が大きい順</option>
+										<option value="size-asc">容量が小さい順</option>
+									</select>
+								</label>
+							</div>
+							<div className="flex flex-wrap items-center justify-between gap-3">
+								<p
+									className="text-[var(--sc-muted)] text-sm"
+									aria-live="polite"
+								>
+									{filteredItems.length} 件表示 / 全 {items.length} 件
+								</p>
+								<fieldset className="flex gap-2">
+									<legend className="sr-only">表示方法</legend>
+									<button
+										type="button"
+										aria-pressed={view === "tile"}
+										onClick={() => setView("tile")}
+										className={`${buttonClass} flex items-center gap-1.5 ${view === "tile" ? "bg-[var(--sc-surface)]" : ""}`}
+									>
+										<LayoutGrid size={16} aria-hidden="true" />
+										タイル
+									</button>
+									<button
+										type="button"
+										aria-pressed={view === "list"}
+										onClick={() => setView("list")}
+										className={`${buttonClass} flex items-center gap-1.5 ${view === "list" ? "bg-[var(--sc-surface)]" : ""}`}
+									>
+										<List size={16} aria-hidden="true" />
+										リスト
+									</button>
+								</fieldset>
+							</div>
+						</div>
+					)}
 					{items.length === 0 && (
 						<div className={`${panelClass} py-12 text-center`}>
 							<FolderOpen
@@ -424,44 +539,79 @@ function AdminGalleryPage() {
 							</button>
 						</div>
 					)}
-					<div className="grid gap-5 lg:grid-cols-2">
-						{items.map((item) => (
+					{items.length > 0 && filteredItems.length === 0 && (
+						<div className={`${panelClass} text-center`}>
+							<p>条件に一致する作品はありません。</p>
+							<button
+								type="button"
+								className={`${buttonClass} mt-4`}
+								onClick={() => {
+									setSearch("");
+									setFilterCategory("all");
+								}}
+							>
+								検索条件をクリア
+							</button>
+						</div>
+					)}
+					<div
+						className={
+							view === "tile" ? "grid gap-5 lg:grid-cols-2" : "space-y-3"
+						}
+					>
+						{filteredItems.map((item) => (
 							<article
 								key={item.id}
 								className={`${panelClass} min-w-0 space-y-4`}
 							>
-								<h3 className="break-words font-bold">{item.title}</h3>
-								<p className="text-[var(--sc-muted)] text-sm">
-									{galleryLabels[item.category]} / {formatBytes(item.sizeBytes)}{" "}
-									/ {item.isPublished ? "公開中" : "非公開"}
-								</p>
-								<GalleryMedia item={item} />
-								<div className="flex gap-2">
-									<button
-										className={buttonClass}
-										type="button"
-										disabled={visibility.isPending}
-										onClick={() =>
-											visibility.mutate({
-												id: item.id,
-												isPublished: !item.isPublished,
-											})
-										}
-									>
-										{item.isPublished ? "非公開にする" : "公開する"}
-									</button>
-									<button
-										className={buttonClass}
-										type="button"
-										disabled={remove.isPending}
-										onClick={() => {
-											if (window.confirm(`「${item.title}」を削除しますか？`))
-												remove.mutate(item.id);
-										}}
-									>
-										削除
-									</button>
+								<div
+									className={
+										view === "list"
+											? "flex flex-wrap items-center justify-between gap-3"
+											: "space-y-3"
+									}
+								>
+									<div className="min-w-0">
+										<h3 className="break-words font-bold">{item.title}</h3>
+										<p className="mt-1 text-[var(--sc-muted)] text-sm">
+											{galleryLabels[item.category]} /{" "}
+											{formatBytes(item.sizeBytes)} /{" "}
+											{item.isPublished ? "公開中" : "非公開"} /{" "}
+											{new Date(item.createdAt).toLocaleDateString("ja-JP")}
+										</p>
+									</div>
+									<div className="flex flex-wrap gap-2">
+										<button
+											className={buttonClass}
+											type="button"
+											disabled={visibility.isPending}
+											onClick={() =>
+												visibility.mutate({
+													id: item.id,
+													isPublished: !item.isPublished,
+												})
+											}
+										>
+											{item.isPublished ? "非公開にする" : "公開する"}
+										</button>
+										<button
+											className={buttonClass}
+											type="button"
+											disabled={remove.isPending}
+											onClick={() => {
+												if (window.confirm(`「${item.title}」を削除しますか？`))
+													remove.mutate(item.id);
+											}}
+										>
+											削除
+										</button>
+									</div>
 								</div>
+								{view === "tile" ? (
+									<GalleryMedia item={item} />
+								) : (
+									<ListPreview item={item} />
+								)}
 							</article>
 						))}
 					</div>
