@@ -25,6 +25,7 @@ const PostOutput = z.object({
   slug: z.string(),
   content: z.string(),
   excerpt: z.string(),
+  headerImageUrl: z.string().nullable(),
   isPublished: z.boolean(),
   publishedAt: z.string().nullable(),
   createdAt: z.string(),
@@ -44,7 +45,9 @@ async function getPostWithCategories(id: string) {
 
   if (rows.length === 0) return null;
 
-  const postRow = rows[0].post;
+  const [firstRow] = rows;
+  if (!firstRow) return null;
+  const postRow = firstRow.post;
   const categories = rows
     .filter((r) => r.category !== null)
     .map((r) => ({
@@ -145,6 +148,7 @@ function toPostOutput(
     slug: row.slug,
     content: row.content,
     excerpt: row.excerpt,
+    headerImageUrl: row.headerImageUrl,
     isPublished: row.isPublished,
     publishedAt: row.publishedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
@@ -176,6 +180,7 @@ const PostCreateInput = z.object({
     .regex(/^[a-z0-9-]+$/, "スラッグは小文字英数字とハイフンのみ使用できます"),
   content: z.string(),
   excerpt: z.string().optional(),
+  headerImageUrl: z.string().url().nullable().optional(),
   isPublished: z.boolean().optional(),
   categoryIds: z.array(z.string()).optional(),
 });
@@ -190,6 +195,7 @@ const PostUpdateInput = z.object({
     .optional(),
   content: z.string().optional(),
   excerpt: z.string().optional(),
+  headerImageUrl: z.string().url().nullable().optional(),
   isPublished: z.boolean().optional(),
   categoryIds: z.array(z.string()).optional(),
 });
@@ -219,7 +225,9 @@ export const postsRouter = {
         throw new ORPCError("NOT_FOUND", { message: "Post not found" });
       }
 
-      const postRow = rows[0].post;
+      const [firstRow] = rows;
+      if (!firstRow) throw new ORPCError("NOT_FOUND");
+      const postRow = firstRow.post;
       const categories = rows
         .filter((r) => r.category !== null)
         .map((r) => ({
@@ -271,6 +279,7 @@ export const postsRouter = {
         slug: input.slug,
         content: input.content,
         excerpt: input.excerpt ?? "",
+        headerImageUrl: input.headerImageUrl ?? null,
         isPublished,
         publishedAt: isPublished ? new Date() : null,
       });
@@ -298,8 +307,10 @@ export const postsRouter = {
       if (existing.length === 0) {
         throw new ORPCError("NOT_FOUND", { message: "Post not found" });
       }
+      const [existingPost] = existing;
+      if (!existingPost) throw new ORPCError("NOT_FOUND");
 
-      if (input.slug && input.slug !== existing[0].slug) {
+      if (input.slug && input.slug !== existingPost.slug) {
         const slugConflict = await db
           .select({ id: post.id })
           .from(post)
@@ -312,12 +323,12 @@ export const postsRouter = {
         }
       }
 
-      const wasPublished = existing[0].isPublished;
+      const wasPublished = existingPost.isPublished;
       const willPublish = input.isPublished ?? wasPublished;
       const publishedAt =
         !wasPublished && willPublish
           ? new Date()
-          : (existing[0].publishedAt ?? null);
+          : (existingPost.publishedAt ?? null);
 
       await db
         .update(post)
@@ -326,6 +337,9 @@ export const postsRouter = {
           ...(input.slug !== undefined && { slug: input.slug }),
           ...(input.content !== undefined && { content: input.content }),
           ...(input.excerpt !== undefined && { excerpt: input.excerpt }),
+          ...(input.headerImageUrl !== undefined && {
+            headerImageUrl: input.headerImageUrl,
+          }),
           ...(input.isPublished !== undefined && {
             isPublished: input.isPublished,
             publishedAt,

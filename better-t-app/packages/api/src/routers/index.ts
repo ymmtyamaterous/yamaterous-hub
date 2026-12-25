@@ -1,4 +1,5 @@
 import type { RouterClient } from "@orpc/server";
+import { isAdministrator } from "@better-t-app/auth/admin";
 
 import { protectedProcedure, publicProcedure } from "../index";
 import { analyticsRouter } from "./analytics";
@@ -7,6 +8,7 @@ import { newsRouter } from "./news";
 import { podcastsRouter } from "./podcasts";
 import { postsRouter } from "./posts";
 import { profileRouter } from "./profile";
+import { releaseNotesRouter } from "./release-notes";
 import { tagsRouter } from "./tags";
 import { worksRouter } from "./works";
 
@@ -14,6 +16,9 @@ export const appRouter = {
   healthCheck: publicProcedure.handler(() => {
     return "OK";
   }),
+  adminStatus: publicProcedure.handler(async ({ context }) => ({
+    isAdmin: await isAdministrator(context.session?.user.id),
+  })),
   privateData: protectedProcedure.handler(({ context }) => {
     return {
       message: "This is private",
@@ -22,6 +27,7 @@ export const appRouter = {
   }),
   profile: profileRouter,
   works: worksRouter,
+  releaseNotes: releaseNotesRouter,
   tags: tagsRouter,
   posts: postsRouter,
   categories: categoriesRouter,

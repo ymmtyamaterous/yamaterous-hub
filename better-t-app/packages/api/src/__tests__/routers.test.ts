@@ -26,14 +26,20 @@ mock.module("@better-t-app/auth", () => ({ auth: { api: { getSession: async () =
 const { call } = await import("@orpc/server");
 const { profileRouter } = await import("@better-t-app/api/routers/profile");
 const { worksRouter } = await import("@better-t-app/api/routers/works");
+const { releaseNotesRouter } = await import("@better-t-app/api/routers/release-notes");
 const { tagsRouter } = await import("@better-t-app/api/routers/tags");
 const { analyticsRouter } = await import("@better-t-app/api/routers/analytics");
 const { podcastsRouter } = await import("@better-t-app/api/routers/podcasts");
+const { postsRouter } = await import("@better-t-app/api/routers/posts");
 
 const authCtx = { context: { session: { user: { id: "user-1", name: "Test" } } } };
+const otherCtx = { context: { session: { user: { id: "other-user", name: "Other" } } } };
 const publicCtx = { context: {} };
 
 beforeEach(async () => {
+  await testDb.insert(schema.user).values({ id: "user-1", name: "Test", email: "admin@example.test" }).onConflictDoNothing();
+  await testDb.insert(schema.administrator).values({ id: 1, userId: "user-1" }).onConflictDoNothing();
+  await testDb.delete(schema.workReleaseNote);
   await testDb.delete(schema.workTag);
   await testDb.delete(schema.work);
   await testDb.delete(schema.tag);
@@ -46,6 +52,23 @@ beforeEach(async () => {
   await testDb.delete(schema.post);
   await testDb.delete(schema.category);
   await testDb.delete(schema.news);
+});
+
+describe("administrator authorization", () => {
+  test("管理者以外は下書きの取得と変更ができない", async () => {
+    await expect(call(postsRouter.adminList, undefined, otherCtx)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(call(tagsRouter.create, { name: "denied" }, otherCtx)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(call(tagsRouter.create, { name: "denied" }, publicCtx)).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  });
+
+  test("管理者以外のアクセスは一般訪問として記録される", async () => {
+    await call(analyticsRouter.trackPageView, { path: "/" }, otherCtx);
+    await call(analyticsRouter.trackClick, { eventType: "work_click", targetId: "w1", targetTitle: "作品" }, otherCtx);
+    const stats = await call(analyticsRouter.getStats, undefined, authCtx);
+    expect(stats.adminPageViews).toBe(0);
+    expect(stats.publicPageViews).toBe(1);
+    expect(stats.topWorkClicks[0].publicCount).toBe(1);
+  });
 });
 
 describe("profileRouter", () => {
@@ -76,6 +99,48 @@ describe("tagsRouter", () => {
   });
   test("delete: 存在しないタグで NOT_FOUND を投げる", async () => {
     await expect(call(tagsRouter.delete, { id: "not-exist" }, authCtx)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+});
+
+describe("postsRouter", () => {
+  test("create: ヘッダー画像付きの記事を作成できる", async () => {
+    const headerImageUrl = "https://example.com/header.webp";
+    const result = await call(
+      postsRouter.create,
+      {
+        title: "ヘッダー画像付き記事",
+        slug: "post-with-header-image",
+        content: "本文",
+        headerImageUrl,
+      },
+      authCtx,
+    );
+
+    expect(result.headerImageUrl).toBe(headerImageUrl);
+  });
+
+  test("update: ヘッダー画像を設定・削除できる", async () => {
+    const created = await call(
+      postsRouter.create,
+      { title: "更新対象", slug: "header-image-update", content: "本文" },
+      authCtx,
+    );
+    const updated = await call(
+      postsRouter.update,
+      {
+        id: created.id,
+        headerImageUrl: "https://example.com/updated-header.png",
+      },
+      authCtx,
+    );
+    expect(updated.headerImageUrl).toBe("https://example.com/updated-header.png");
+
+    const cleared = await call(
+      postsRouter.update,
+      { id: created.id, headerImageUrl: null },
+      authCtx,
+    );
+    expect(cleared.headerImageUrl).toBeNull();
   });
 });
 
@@ -185,6 +250,52 @@ describe("worksRouter", () => {
   test("getById: 非公開作品は NOT_FOUND を返す", async () => {
     await testDb.insert(schema.work).values({ id: "private-w", title: "非公開", description: "説明", isPublished: false, sortOrder: 0 });
     await expect(call(worksRouter.getById, { id: "private-w" }, publicCtx)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+});
+
+describe("releaseNotesRouter", () => {
+  beforeEach(async () => {
+    await testDb.insert(schema.work).values({
+      id: "release-work",
+      title: "リリースノート対象",
+      description: "説明",
+      isPublished: true,
+      sortOrder: 0,
+    });
+  });
+
+  test("create: バージョン付きリリースノートを作成できる", async () => {
+    const result = await call(
+      releaseNotesRouter.create,
+      { workId: "release-work", version: "1.0.0", title: "初回リリース", content: "新機能を追加しました" },
+      authCtx,
+    );
+
+    expect(result.version).toBe("1.0.0");
+    expect(result.title).toBe("初回リリース");
+  });
+
+  test("list: 公開済みをバージョンの新しい順に返す", async () => {
+    await call(releaseNotesRouter.create, { workId: "release-work", version: "1.0.0", content: "初回", isPublished: true }, authCtx);
+    await call(releaseNotesRouter.create, { workId: "release-work", version: "1.10.0", content: "更新", isPublished: true }, authCtx);
+    await call(releaseNotesRouter.create, { workId: "release-work", version: "2.0.0", content: "下書き", isPublished: false }, authCtx);
+
+    const result = await call(releaseNotesRouter.list, { workId: "release-work" }, publicCtx);
+    expect(result.map((note) => note.version)).toEqual(["1.10.0", "1.0.0"]);
+  });
+
+  test("create: 同一作品でバージョンが重複すると CONFLICT を返す", async () => {
+    await call(releaseNotesRouter.create, { workId: "release-work", version: "1.0.0", content: "初回" }, authCtx);
+
+    await expect(
+      call(releaseNotesRouter.create, { workId: "release-work", version: "1.0.0", content: "重複" }, authCtx),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+  });
+
+  test("create: 不正なバージョンを拒否する", async () => {
+    await expect(
+      call(releaseNotesRouter.create, { workId: "release-work", version: "v1", content: "不正" }, authCtx),
+    ).rejects.toBeDefined();
   });
 });
 

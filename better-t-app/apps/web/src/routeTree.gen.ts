@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as GalleryRouteImport } from './routes/gallery'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as AdminLoginHubRouteImport } from './routes/admin-login-hub'
 import { Route as AdminRouteImport } from './routes/admin'
@@ -24,6 +25,7 @@ import { Route as NewsSlugRouteImport } from './routes/news/$slug'
 import { Route as BlogSlugRouteImport } from './routes/blog/$slug'
 import { Route as AdminSiteRouteImport } from './routes/admin/site'
 import { Route as AdminProfileRouteImport } from './routes/admin/profile'
+import { Route as AdminGalleryRouteImport } from './routes/admin/gallery'
 import { Route as AdminWorksIndexRouteImport } from './routes/admin/works/index'
 import { Route as AdminPostsIndexRouteImport } from './routes/admin/posts/index'
 import { Route as AdminPodcastsIndexRouteImport } from './routes/admin/podcasts/index'
@@ -41,6 +43,11 @@ import { Route as AdminPodcastsEpisodeIdEditRouteImport } from './routes/admin/p
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GalleryRoute = GalleryRouteImport.update({
+  id: '/gallery',
+  path: '/gallery',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardRoute = DashboardRouteImport.update({
@@ -111,6 +118,11 @@ const AdminSiteRoute = AdminSiteRouteImport.update({
 const AdminProfileRoute = AdminProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminGalleryRoute = AdminGalleryRouteImport.update({
+  id: '/gallery',
+  path: '/gallery',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminWorksIndexRoute = AdminWorksIndexRouteImport.update({
@@ -185,7 +197,9 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteWithChildren
   '/admin-login-hub': typeof AdminLoginHubRoute
   '/dashboard': typeof DashboardRoute
+  '/gallery': typeof GalleryRoute
   '/profile': typeof ProfileRoute
+  '/admin/gallery': typeof AdminGalleryRoute
   '/admin/profile': typeof AdminProfileRoute
   '/admin/site': typeof AdminSiteRoute
   '/blog/$slug': typeof BlogSlugRoute
@@ -214,7 +228,9 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin-login-hub': typeof AdminLoginHubRoute
   '/dashboard': typeof DashboardRoute
+  '/gallery': typeof GalleryRoute
   '/profile': typeof ProfileRoute
+  '/admin/gallery': typeof AdminGalleryRoute
   '/admin/profile': typeof AdminProfileRoute
   '/admin/site': typeof AdminSiteRoute
   '/blog/$slug': typeof BlogSlugRoute
@@ -245,7 +261,9 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteWithChildren
   '/admin-login-hub': typeof AdminLoginHubRoute
   '/dashboard': typeof DashboardRoute
+  '/gallery': typeof GalleryRoute
   '/profile': typeof ProfileRoute
+  '/admin/gallery': typeof AdminGalleryRoute
   '/admin/profile': typeof AdminProfileRoute
   '/admin/site': typeof AdminSiteRoute
   '/blog/$slug': typeof BlogSlugRoute
@@ -277,7 +295,9 @@ export interface FileRouteTypes {
     | '/admin'
     | '/admin-login-hub'
     | '/dashboard'
+    | '/gallery'
     | '/profile'
+    | '/admin/gallery'
     | '/admin/profile'
     | '/admin/site'
     | '/blog/$slug'
@@ -306,7 +326,9 @@ export interface FileRouteTypes {
     | '/'
     | '/admin-login-hub'
     | '/dashboard'
+    | '/gallery'
     | '/profile'
+    | '/admin/gallery'
     | '/admin/profile'
     | '/admin/site'
     | '/blog/$slug'
@@ -336,7 +358,9 @@ export interface FileRouteTypes {
     | '/admin'
     | '/admin-login-hub'
     | '/dashboard'
+    | '/gallery'
     | '/profile'
+    | '/admin/gallery'
     | '/admin/profile'
     | '/admin/site'
     | '/blog/$slug'
@@ -367,6 +391,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRouteWithChildren
   AdminLoginHubRoute: typeof AdminLoginHubRoute
   DashboardRoute: typeof DashboardRoute
+  GalleryRoute: typeof GalleryRoute
   ProfileRoute: typeof ProfileRoute
   BlogSlugRoute: typeof BlogSlugRoute
   NewsSlugRoute: typeof NewsSlugRoute
@@ -384,6 +409,13 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/profile'
       preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gallery': {
+      id: '/gallery'
+      path: '/gallery'
+      fullPath: '/gallery'
+      preLoaderRoute: typeof GalleryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboard': {
@@ -484,6 +516,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminProfileRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/gallery': {
+      id: '/admin/gallery'
+      path: '/gallery'
+      fullPath: '/admin/gallery'
+      preLoaderRoute: typeof AdminGalleryRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/works/': {
       id: '/admin/works/'
       path: '/works'
@@ -579,6 +618,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AdminRouteChildren {
+  AdminGalleryRoute: typeof AdminGalleryRoute
   AdminProfileRoute: typeof AdminProfileRoute
   AdminSiteRoute: typeof AdminSiteRoute
   AdminIndexRoute: typeof AdminIndexRoute
@@ -598,6 +638,7 @@ interface AdminRouteChildren {
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminGalleryRoute: AdminGalleryRoute,
   AdminProfileRoute: AdminProfileRoute,
   AdminSiteRoute: AdminSiteRoute,
   AdminIndexRoute: AdminIndexRoute,
@@ -623,6 +664,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   AdminLoginHubRoute: AdminLoginHubRoute,
   DashboardRoute: DashboardRoute,
+  GalleryRoute: GalleryRoute,
   ProfileRoute: ProfileRoute,
   BlogSlugRoute: BlogSlugRoute,
   NewsSlugRoute: NewsSlugRoute,

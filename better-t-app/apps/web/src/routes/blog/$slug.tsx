@@ -112,7 +112,7 @@ function BlogPostPage() {
       </div>
 
       {/* 記事ヘッダー */}
-      <header style={{ marginBottom: "2.5rem" }}>
+      <header className="sc-post-header" style={{ marginBottom: "2.5rem" }}>
         <h1
           style={{
             fontFamily: "var(--sc-font-jp)",
@@ -165,6 +165,21 @@ function BlogPostPage() {
             </p>
           )}
         </div>
+
+        {post.headerImageUrl && (
+          <img
+            src={post.headerImageUrl}
+            alt={`${post.title}のヘッダー画像`}
+            style={{
+              width: "100%",
+              maxHeight: "400px",
+              objectFit: "cover",
+              borderRadius: "4px",
+              marginTop: "1.5rem",
+              border: "1px solid rgba(200,0,90,0.12)",
+            }}
+          />
+        )}
 
         {/* カテゴリバッジ */}
         {post.categories.length > 0 && (

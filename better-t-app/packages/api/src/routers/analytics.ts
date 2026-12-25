@@ -1,7 +1,8 @@
-import { and, count, desc, gte, isNull, or, sql } from "drizzle-orm";
+import { and, count, desc, gte, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "@better-t-app/db";
+import { isAdministrator } from "@better-t-app/auth/admin";
 import { clickEvent, pageView } from "@better-t-app/db/schema/content";
 
 import { protectedProcedure, publicProcedure } from "../index";
@@ -34,7 +35,7 @@ export const analyticsRouter = {
     )
     .output(z.object({ ok: z.boolean() }))
     .handler(async ({ input, context }) => {
-      const isAdmin = context.session?.user != null ? true : false;
+      const isAdmin = await isAdministrator(context.session?.user.id);
       await db.insert(pageView).values({
         id: generateId(),
         path: input.path,
@@ -49,14 +50,14 @@ export const analyticsRouter = {
   trackClick: publicProcedure
     .input(
       z.object({
-        eventType: z.enum(["work_click", "post_click"]),
+        eventType: z.enum(["work_click", "post_click", "news_click"]),
         targetId: z.string().max(128),
         targetTitle: z.string().max(512),
       }),
     )
     .output(z.object({ ok: z.boolean() }))
     .handler(async ({ input, context }) => {
-      const isAdmin = context.session?.user != null ? true : false;
+      const isAdmin = await isAdministrator(context.session?.user.id);
       await db.insert(clickEvent).values({
         id: generateId(),
         eventType: input.eventType,
