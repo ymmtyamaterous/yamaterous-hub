@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
 	formatBytes,
 	type GalleryItem,
 	galleryFileUrl,
 	galleryThumbnailUrl,
 } from "@/lib/gallery";
-import { shuffleGalleryImages } from "@/lib/gallery-slideshow";
+import {
+	type SlideTransition,
+	shuffleGalleryImages,
+	updateSlideTransition,
+} from "@/lib/gallery-slideshow";
 
 const buttonClass =
 	"rounded-md border border-[var(--sc-sakura)] px-4 py-2 text-sm font-bold text-[var(--sc-sakura)] hover:bg-[var(--sc-surface)] disabled:cursor-not-allowed disabled:opacity-50";
@@ -13,21 +17,119 @@ const buttonClass =
 function SlideImage({
 	item,
 	original,
+	onPhaseChange,
 }: {
 	item: GalleryItem;
 	original: boolean;
+	onPhaseChange: (phase: SlideTransition["phase"]) => void;
 }) {
-	const [error, setError] = useState(false);
-	return error ? (
-		<p role="alert">画像を読み込めませんでした。</p>
-	) : (
-		<img
-			src={original ? galleryFileUrl(item.id) : galleryThumbnailUrl(item.id)}
-			alt={item.title}
-			crossOrigin="use-credentials"
-			onError={() => setError(true)}
-			className="max-h-[70vh] w-full object-contain"
-		/>
+	const url = original ? galleryFileUrl(item.id) : galleryThumbnailUrl(item.id);
+	const key = `${item.id}-${original}`;
+	const frame = useRef<number | null>(null);
+	const [state, setState] = useState<SlideTransition>(() => ({
+		shown: null,
+		incoming: { key, url, title: item.title },
+		phase: "loading",
+	}));
+
+	useEffect(() => {
+		setState((previous) =>
+			updateSlideTransition(previous, {
+				type: "start",
+				slide: { key, url, title: item.title },
+			}),
+		);
+	}, [key, url, item.title]);
+
+	// biome-ignore lint/correctness/useExhaustiveDependencies: Cancel pending frames when the selected image changes.
+	useEffect(() => {
+		return () => {
+			if (frame.current !== null) cancelAnimationFrame(frame.current);
+			frame.current = null;
+		};
+	}, [key]);
+
+	useEffect(() => {
+		onPhaseChange(state.phase);
+	}, [onPhaseChange, state.phase]);
+
+	useEffect(() => {
+		if (state.phase !== "fading" || !state.incoming) return;
+		const incoming = state.incoming;
+		const reducedMotion = window.matchMedia(
+			"(prefers-reduced-motion: reduce)",
+		).matches;
+		const timer = window.setTimeout(
+			() =>
+				setState((previous) =>
+					updateSlideTransition(previous, {
+						type: "finished",
+						key: incoming.key,
+					}),
+				),
+			reducedMotion ? 0 : 1000,
+		);
+		return () => window.clearTimeout(timer);
+	}, [state.phase, state.incoming]);
+
+	const layers = [state.shown, state.incoming].filter(
+		(slide) => slide !== null,
+	);
+	return (
+		<div>
+			<div className="relative h-[min(65vh,56rem)] min-h-64 overflow-hidden rounded-lg bg-neutral-950">
+				{layers.map((slide) => {
+					const incoming = slide.key === state.incoming?.key;
+					return (
+						<img
+							key={slide.key}
+							src={slide.url}
+							alt={slide.title}
+							aria-hidden={!incoming && state.incoming !== null}
+							crossOrigin="use-credentials"
+							onLoad={() => {
+								if (!incoming) return;
+								if (frame.current !== null) cancelAnimationFrame(frame.current);
+								// Allow the initial transparent frame to paint, including for cached images.
+								frame.current = requestAnimationFrame(() => {
+									frame.current = requestAnimationFrame(() => {
+										frame.current = null;
+										setState((previous) =>
+											updateSlideTransition(previous, {
+												type: "loaded",
+												key: slide.key,
+											}),
+										);
+									});
+								});
+							}}
+							onError={() => {
+								if (!incoming) return;
+								if (frame.current !== null) cancelAnimationFrame(frame.current);
+								frame.current = null;
+								setState((previous) =>
+									updateSlideTransition(previous, {
+										type: "failed",
+										key: slide.key,
+									}),
+								);
+							}}
+							className={`absolute inset-0 h-full w-full bg-neutral-950 object-contain transition-opacity duration-1000 motion-reduce:transition-none ${incoming && state.phase !== "fading" ? "opacity-0" : "opacity-100"}`}
+						/>
+					);
+				})}
+			</div>
+			{state.phase === "loading" && (
+				<p role="status" className="mt-2 text-sm">
+					画像を読み込み中...
+				</p>
+			)}
+			{state.phase === "error" && (
+				<p role="alert" className="mt-2 text-sm">
+					画像を読み込めませんでした。
+				</p>
+			)}
+		</div>
 	);
 }
 
@@ -49,12 +151,14 @@ export function GallerySlideshow({
 	const [order, setOrder] = useState(() => shuffleGalleryImages(items));
 	const [index, setIndex] = useState(0);
 	const [playing, setPlaying] = useState(true);
+	const [phase, setPhase] = useState<SlideTransition["phase"]>("loading");
 	const seconds = Number(interval);
 	const validInterval =
 		Number.isInteger(seconds) && seconds >= 1 && seconds <= 3600;
 	const item = items.find((image) => image.id === order[index]?.id);
 
 	const next = useCallback(() => {
+		setPhase("loading");
 		if (index + 1 < order.length) {
 			setIndex(index + 1);
 		} else {
@@ -65,10 +169,16 @@ export function GallerySlideshow({
 	}, [index, order, items, item?.id]);
 
 	useEffect(() => {
-		if (!playing || !validInterval || items.length < 2) return;
+		if (
+			!playing ||
+			!validInterval ||
+			items.length < 2 ||
+			(phase !== "ready" && phase !== "error")
+		)
+			return;
 		const timer = setTimeout(next, seconds * 1000);
 		return () => clearTimeout(timer);
-	}, [playing, validInterval, seconds, items.length, next]);
+	}, [playing, validInterval, seconds, items.length, next, phase]);
 
 	return (
 		<section
@@ -98,9 +208,10 @@ export function GallerySlideshow({
 					画像の表示
 					<select
 						value={original ? "original" : "thumbnail"}
-						onChange={(event) =>
-							onOriginalChange(event.target.value === "original")
-						}
+						onChange={(event) => {
+							setPhase("loading");
+							onOriginalChange(event.target.value === "original");
+						}}
 						className="mt-1 block rounded-md border border-pink-200 bg-white px-3 py-2 text-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
 					>
 						<option value="original">元画像</option>
@@ -129,9 +240,9 @@ export function GallerySlideshow({
 								: "サムネイル容量は生成後に反映"}
 					</p>
 					<SlideImage
-						key={`${item.id}-${original}`}
 						item={item}
 						original={original}
+						onPhaseChange={setPhase}
 					/>
 				</div>
 			)}
@@ -140,7 +251,10 @@ export function GallerySlideshow({
 					type="button"
 					className={buttonClass}
 					disabled={index === 0}
-					onClick={() => setIndex(index - 1)}
+					onClick={() => {
+						setPhase("loading");
+						setIndex(index - 1);
+					}}
 				>
 					前へ
 				</button>

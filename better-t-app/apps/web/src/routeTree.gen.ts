@@ -23,6 +23,7 @@ import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as WorksWorkIdRouteImport } from './routes/works/$workId'
 import { Route as NewsSlugRouteImport } from './routes/news/$slug'
 import { Route as BlogSlugRouteImport } from './routes/blog/$slug'
+import { Route as AdminSlideshowRouteImport } from './routes/admin/slideshow'
 import { Route as AdminSiteRouteImport } from './routes/admin/site'
 import { Route as AdminProfileRouteImport } from './routes/admin/profile'
 import { Route as AdminGalleryRouteImport } from './routes/admin/gallery'
@@ -109,6 +110,11 @@ const BlogSlugRoute = BlogSlugRouteImport.update({
   id: '/blog/$slug',
   path: '/blog/$slug',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AdminSlideshowRoute = AdminSlideshowRouteImport.update({
+  id: '/slideshow',
+  path: '/slideshow',
+  getParentRoute: () => AdminRoute,
 } as any)
 const AdminSiteRoute = AdminSiteRouteImport.update({
   id: '/site',
@@ -202,6 +208,7 @@ export interface FileRoutesByFullPath {
   '/admin/gallery': typeof AdminGalleryRoute
   '/admin/profile': typeof AdminProfileRoute
   '/admin/site': typeof AdminSiteRoute
+  '/admin/slideshow': typeof AdminSlideshowRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/news/$slug': typeof NewsSlugRoute
   '/works/$workId': typeof WorksWorkIdRoute
@@ -233,6 +240,7 @@ export interface FileRoutesByTo {
   '/admin/gallery': typeof AdminGalleryRoute
   '/admin/profile': typeof AdminProfileRoute
   '/admin/site': typeof AdminSiteRoute
+  '/admin/slideshow': typeof AdminSlideshowRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/news/$slug': typeof NewsSlugRoute
   '/works/$workId': typeof WorksWorkIdRoute
@@ -266,6 +274,7 @@ export interface FileRoutesById {
   '/admin/gallery': typeof AdminGalleryRoute
   '/admin/profile': typeof AdminProfileRoute
   '/admin/site': typeof AdminSiteRoute
+  '/admin/slideshow': typeof AdminSlideshowRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/news/$slug': typeof NewsSlugRoute
   '/works/$workId': typeof WorksWorkIdRoute
@@ -300,6 +309,7 @@ export interface FileRouteTypes {
     | '/admin/gallery'
     | '/admin/profile'
     | '/admin/site'
+    | '/admin/slideshow'
     | '/blog/$slug'
     | '/news/$slug'
     | '/works/$workId'
@@ -331,6 +341,7 @@ export interface FileRouteTypes {
     | '/admin/gallery'
     | '/admin/profile'
     | '/admin/site'
+    | '/admin/slideshow'
     | '/blog/$slug'
     | '/news/$slug'
     | '/works/$workId'
@@ -363,6 +374,7 @@ export interface FileRouteTypes {
     | '/admin/gallery'
     | '/admin/profile'
     | '/admin/site'
+    | '/admin/slideshow'
     | '/blog/$slug'
     | '/news/$slug'
     | '/works/$workId'
@@ -502,6 +514,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BlogSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/slideshow': {
+      id: '/admin/slideshow'
+      path: '/slideshow'
+      fullPath: '/admin/slideshow'
+      preLoaderRoute: typeof AdminSlideshowRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/site': {
       id: '/admin/site'
       path: '/site'
@@ -621,6 +640,7 @@ interface AdminRouteChildren {
   AdminGalleryRoute: typeof AdminGalleryRoute
   AdminProfileRoute: typeof AdminProfileRoute
   AdminSiteRoute: typeof AdminSiteRoute
+  AdminSlideshowRoute: typeof AdminSlideshowRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminNewsNewRoute: typeof AdminNewsNewRoute
   AdminPodcastsNewRoute: typeof AdminPodcastsNewRoute
@@ -641,6 +661,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminGalleryRoute: AdminGalleryRoute,
   AdminProfileRoute: AdminProfileRoute,
   AdminSiteRoute: AdminSiteRoute,
+  AdminSlideshowRoute: AdminSlideshowRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminNewsNewRoute: AdminNewsNewRoute,
   AdminPodcastsNewRoute: AdminPodcastsNewRoute,

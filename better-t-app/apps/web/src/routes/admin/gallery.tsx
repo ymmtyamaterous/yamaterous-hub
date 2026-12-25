@@ -18,7 +18,6 @@ import {
 import { type DragEvent, type FormEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 import { GalleryMedia } from "@/components/gallery-media";
-import { GallerySlideshow } from "@/components/gallery-slideshow";
 import {
 	formatBytes,
 	type GalleryCategory,
@@ -35,6 +34,7 @@ import {
 	type GallerySort,
 	type GalleryVisibility,
 } from "@/lib/gallery-list";
+import { slideshowSelectionKey } from "@/lib/gallery-slideshow";
 
 export const Route = createFileRoute("/admin/gallery")({
 	component: AdminGalleryPage,
@@ -310,9 +310,6 @@ function AdminGalleryPage() {
 	const [filterVisibility, setFilterVisibility] =
 		useState<GalleryVisibility>("all");
 	const [sort, setSort] = useState<GallerySort>("newest");
-	const [slideshowOpen, setSlideshowOpen] = useState(false);
-	const [slideshowInterval, setSlideshowInterval] = useState("5");
-	const [slideshowOriginal, setSlideshowOriginal] = useState(true);
 	const refresh = async () => {
 		await Promise.all([
 			queryClient.invalidateQueries({ queryKey: ["gallery-manage"] }),
@@ -406,6 +403,26 @@ function AdminGalleryPage() {
 	const slideshowImages = filteredItems.filter(
 		(item) => item.category === "image",
 	);
+	function openSlideshow() {
+		try {
+			sessionStorage.setItem(
+				slideshowSelectionKey,
+				JSON.stringify({ ids: slideshowImages.map((item) => item.id) }),
+			);
+		} catch (error) {
+			console.error("Failed to prepare slideshow:", error);
+			toast.error("スライドショーの対象を保存できませんでした。");
+			return;
+		}
+		const tab = window.open("/admin/slideshow", "_blank");
+		if (!tab) {
+			toast.error(
+				"別タブを開けませんでした。ポップアップの設定を確認してください。",
+			);
+			return;
+		}
+		tab.opener = null;
+	}
 	return (
 		<div className="mx-auto max-w-6xl space-y-7">
 			<div className="flex flex-wrap items-end justify-between gap-4">
@@ -436,10 +453,7 @@ function AdminGalleryPage() {
 						key={id}
 						type="button"
 						aria-current={section === id ? "page" : undefined}
-						onClick={() => {
-							setSection(id);
-							if (id !== "items") setSlideshowOpen(false);
-						}}
+						onClick={() => setSection(id)}
 						className={`flex shrink-0 items-center gap-2 rounded-md px-4 py-2.5 font-bold text-sm transition ${section === id ? "bg-[var(--sc-sakura)] text-white" : "text-[var(--sc-muted)] hover:bg-[var(--sc-surface)]"}`}
 					>
 						<Icon size={16} aria-hidden="true" />
@@ -537,13 +551,10 @@ function AdminGalleryPage() {
 								<button
 									type="button"
 									className={buttonClass}
-									disabled={!slideshowOpen && slideshowImages.length === 0}
-									onClick={() => setSlideshowOpen(!slideshowOpen)}
+									disabled={slideshowImages.length === 0}
+									onClick={openSlideshow}
 								>
-									{slideshowOpen
-										? "スライドショーを閉じる"
-										: "画像スライドショー"}
-									（{slideshowImages.length}件）
+									画像スライドショーを別タブで開く（{slideshowImages.length}件）
 								</button>
 								<fieldset className="flex gap-2">
 									<legend className="sr-only">表示方法</legend>
@@ -569,23 +580,6 @@ function AdminGalleryPage() {
 							</div>
 						</div>
 					)}
-					{section === "items" &&
-						slideshowOpen &&
-						(slideshowImages.length ? (
-							<GallerySlideshow
-								key={JSON.stringify(
-									slideshowImages.map((item) => item.id).sort(),
-								)}
-								items={slideshowImages}
-								interval={slideshowInterval}
-								onIntervalChange={setSlideshowInterval}
-								original={slideshowOriginal}
-								onOriginalChange={setSlideshowOriginal}
-								onClose={() => setSlideshowOpen(false)}
-							/>
-						) : (
-							<p role="status">条件に一致する画像はありません。</p>
-						))}
 					{items.length === 0 && (
 						<div className={`${panelClass} py-12 text-center`}>
 							<FolderOpen
